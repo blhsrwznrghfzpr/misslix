@@ -55,3 +55,24 @@ it('keeps the note link readable when the instance disables previews', async () 
   expect(await loadPreview('https://disabled.test', 'https://example.org/')).toBeNull();
   expect(view.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['https://example.org/']);
 });
+
+it('probes a blocked origin once across different links and retries after cooldown', async () => {
+  vi.useFakeTimers();
+  try {
+    const fetcher = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementation(async () => Response.json({ title: 'OK' }));
+    vi.stubGlobal('fetch', fetcher);
+    const blocked = 'https://blocked.test';
+    const first = loadPreview(blocked, 'https://example.org/first');
+    const second = loadPreview(blocked, 'https://example.org/second');
+    expect(await Promise.all([first, second])).toEqual([null, null]);
+    expect(await loadPreview(blocked, 'https://example.org/third')).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(await loadPreview('https://available.test', 'https://example.org/first')).toMatchObject({ title: 'OK' });
+    vi.advanceTimersByTime(60_001);
+    expect(await loadPreview(blocked, 'https://example.org/first')).toMatchObject({ title: 'OK' });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});

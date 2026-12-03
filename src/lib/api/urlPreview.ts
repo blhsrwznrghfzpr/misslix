@@ -26,13 +26,32 @@ type Summary = { title: string; description: string };
 type CacheEntry = { expires: number; result: Promise<Summary | null> };
 const cache = new Map<string, CacheEntry>();
 
+// The first real link doubles as a capability check. Other links from the
+// same timeline wait for it, so a blocked origin does not cause a request storm.
+const availability = new Map<string, { until: number; readable: Promise<boolean> }>();
+const cooldown = 60_000;
+
 async function requestSummary(endpoint: URL): Promise<Summary | null> {
+  const origin = endpoint.origin;
+  const previous = availability.get(origin);
+  const checking = !previous || previous.until <= Date.now();
+  if (!checking && !(await previous.readable)) return null;
+
+  const responsePromise = Promise.resolve().then(() => fetch(endpoint, {
+    mode: 'cors', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(8000),
+  })).catch(() => null);
+  const readable = responsePromise.then(response =>
+    response !== null && ![403, 404, 405].includes(response.status));
+  if (checking) availability.set(origin, { until: Infinity, readable });
+  const response = await responsePromise;
+  if (!(await readable)) {
+    availability.set(origin, { until: Date.now() + cooldown, readable });
+    return null;
+  }
+  if (checking) availability.set(origin, { until: Date.now() + 600_000, readable });
   try {
-    const response = await fetch(endpoint, {
-      mode: 'cors', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) return null;
+    if (!response || !response.ok) return null;
     const data = await response.json();
     if (data?.sensitive || data?.error) return null;
     const title = typeof data?.title === 'string' ? data.title.trim().slice(0, 300) : '';
