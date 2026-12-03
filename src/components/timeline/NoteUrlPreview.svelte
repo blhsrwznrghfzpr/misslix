@@ -22,7 +22,7 @@
         class:with-image={summary.image && !imageFailed}>
         {#if summary.image && !imageFailed}
           <img src={summary.image.url} alt={summary.image.alt} referrerpolicy="no-referrer"
-            class="mx-auto max-h-24 max-w-full rounded object-contain" onerror={() => { imageFailed = true; }} />
+            class="mx-auto self-start max-h-24 max-w-full rounded object-contain" onerror={() => { imageFailed = true; }} />
         {/if}
         <div class="min-w-0">
           <span class="block truncate text-base-content/60">{host}</span>
