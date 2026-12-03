@@ -83,3 +83,25 @@ it('gives a UTF-8 BOM priority over a conflicting HTTP charset', async () => {
   })));
   expect(await loadPreview('https://bom.test/')).toMatchObject({ title: '日本語' });
 });
+
+it('shows an image-only OGP card after clicking and keeps the link on image failure', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(html('<meta property="og:image" content="../cover.jpg"><meta property="og:image:alt" content="表紙">')));
+  const view = render(NoteBody, {
+    note: { text: 'https://images.test/posts/one', visibility: 'public' } as entities.Note,
+    config: timelineStore.createDefaultColumn(1, 'homeTimeline', 'Home'),
+  });
+  expect(view.queryByRole('img')).toBeNull();
+  await fireEvent.click(view.getByRole('button', { name: /プレビューを表示/ }));
+  const image = await view.findByRole('img', { name: '表紙' });
+  expect(image.getAttribute('src')).toBe('https://images.test/cover.jpg');
+  expect(image.getAttribute('referrerpolicy')).toBe('no-referrer');
+  const card = image.closest('a');
+  await fireEvent.error(image);
+  expect(view.queryByRole('img')).toBeNull();
+  expect(card?.isConnected).toBe(true);
+});
+
+it('skips unsafe image URLs and falls back to Twitter Card metadata', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(html('<meta property="og:image" content="data:,bad"><meta name="twitter:image" content="https://cdn.test/card.jpg">')));
+  expect(await loadPreview('https://social.test/post')).toMatchObject({ image: { url: 'https://cdn.test/card.jpg' } });
+});
