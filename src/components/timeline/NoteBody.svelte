@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { previewLinks } from '$lib/api/urlPreview';
+  import NoteUrlPreview from './NoteUrlPreview.svelte';
   import { tick } from 'svelte';
   import type { entities } from 'misskey-js';
   import type { ColumnConfig } from '$lib/types';
@@ -37,7 +39,7 @@
   });
 
   // CW有無
-  const hasCw = $derived(!!note.cw);
+  const hasCw = $derived(note.cw != null);
   const cwText = $derived(note.cw ?? '');
 
   // 本文テキスト
@@ -198,4 +200,9 @@
     {/if}
   {/if}
 
+  {#if hostUrl && bodyText && (!hasCw || cwExpanded)}
+    {#each previewLinks(bodyText) as link (link)}
+      <NoteUrlPreview instance={hostUrl} {link} />
+    {/each}
+  {/if}
 </div>
