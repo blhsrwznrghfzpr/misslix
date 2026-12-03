@@ -200,9 +200,9 @@
     {/if}
   {/if}
 
-  {#if hostUrl && bodyText && (!hasCw || cwExpanded)}
+  {#if bodyText && (!hasCw || cwExpanded)}
     {#each previewLinks(bodyText) as link (link)}
-      <NoteUrlPreview instance={hostUrl} {link} />
+      <NoteUrlPreview {link} />
     {/each}
   {/if}
 </div>
