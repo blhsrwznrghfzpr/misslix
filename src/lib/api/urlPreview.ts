@@ -1,9 +1,9 @@
 import { extract } from 'mfm-js';
 import { parseMfm } from '$lib/mfm/parser';
 
-function webUrl(value: string): URL | null {
+function webUrl(value: string, base?: URL): URL | null {
   try {
-    const url = new URL(value);
+    const url = new URL(value, base);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
     return url;
   } catch {
@@ -22,7 +22,7 @@ export function previewLinks(text: string): string[] {
   return [...links];
 }
 
-type Summary = { title: string; description: string };
+type Summary = { title: string; description: string; image?: { url: string; alt: string } };
 type CacheEntry = { expires: number; result: Promise<Summary | null> };
 const cache = new Map<string, CacheEntry>();
 
@@ -99,6 +99,15 @@ async function requestSummary(target: URL): Promise<Summary | null> {
     const meta = (selector: string) => content.querySelector<HTMLMetaElement>(selector)?.content.trim();
     const title = (meta('meta[property="og:title" i]') || content.querySelector('title')?.textContent?.trim() || '').slice(0, 300);
     const description = (meta('meta[property="og:description" i]') || meta('meta[name="description" i]') || '').slice(0, 600);
+    for (const selector of ['meta[property="og:image" i], meta[property="og:image:url" i]', 'meta[name="twitter:image" i], meta[property="twitter:image" i]']) {
+      for (const tag of content.querySelectorAll<HTMLMetaElement>(selector)) {
+        const value = tag.content.trim();
+        const image = value && webUrl(value, target);
+        if (!image) continue;
+        const alt = selector.includes('twitter:') ? meta('meta[name="twitter:image:alt" i]') : meta('meta[property="og:image:alt" i]');
+        return { title, description, image: { url: image.href, alt: alt?.slice(0, 600) ?? '' } };
+      }
+    }
     return title || description ? { title, description } : null;
   } catch {
     return null;
