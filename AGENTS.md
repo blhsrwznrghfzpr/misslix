@@ -60,6 +60,8 @@ Each account has an `AccountRuntime` (see `src/lib/types.ts` and `src/lib/api/cl
 
 ## Conventions
 
+- Keep agent-specific instructions in `AGENTS.md`. Reserve `README.md` for users and contributors, including feature descriptions, limitations, and setup instructions.
+
 - Store files use the `.svelte.ts` extension so the Svelte compiler processes runes inside them. New stateful modules must follow the same convention.
 - Path alias `$lib` → `src/lib`. Use it instead of relative `../../lib` paths.
 - Tailwind CSS 4 + daisyUI 5 — prefer daisyUI component classes (`btn`, `modal`, `card`) over hand-rolled styles; theme switching depends on daisyUI tokens.
