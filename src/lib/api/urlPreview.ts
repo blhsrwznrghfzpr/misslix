@@ -28,23 +28,56 @@ const cache = new Map<string, CacheEntry>();
 
 // Read only the beginning of the document. Large pages and non-HTML downloads
 // should not consume unbounded memory for a small timeline card.
-async function readPrefix(body: ReadableStream<Uint8Array>): Promise<string> {
+async function readPrefix(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
   const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let remaining = 256 * 1024;
-  let html = '';
+  const bytes = new Uint8Array(256 * 1024);
+  let size = 0;
   try {
-    while (remaining > 0) {
+    while (size < bytes.length) {
       const { value, done } = await reader.read();
       if (done) break;
-      const chunk = value.subarray(0, remaining);
-      remaining -= chunk.byteLength;
-      html += decoder.decode(chunk, { stream: true });
+      const chunk = value.subarray(0, bytes.length - size);
+      bytes.set(chunk, size);
+      size += chunk.byteLength;
     }
-    return html + decoder.decode();
+    return bytes.subarray(0, size);
   } finally {
     void reader.cancel().catch(() => {});
   }
+}
+
+function declaredCharset(contentType: string): string | undefined {
+  const match = /;\s*charset\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s]+))/i.exec(contentType);
+  return match?.[1] ?? match?.[2] ?? match?.[3];
+}
+
+function decoderFor(label?: string): TextDecoder | undefined {
+  if (!label) return;
+  try {
+    return new TextDecoder(label);
+  } catch {
+    return undefined;
+  }
+}
+
+function htmlDecoder(bytes: Uint8Array, contentType: string): TextDecoder {
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder();
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le');
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be');
+
+  const transport = decoderFor(declaredCharset(contentType));
+  if (transport) return transport;
+
+  // Encoding declarations are ASCII-compatible and belong in the first 1024 bytes.
+  const probe = document.createElement('template');
+  probe.innerHTML = new TextDecoder('windows-1252').decode(bytes.subarray(0, 1024));
+  for (const meta of probe.content.querySelectorAll('meta')) {
+    const label = meta.getAttribute('charset') ??
+      (meta.httpEquiv.toLowerCase() === 'content-type' ? declaredCharset(meta.content) : undefined);
+    const decoder = decoderFor(label?.trim().toLowerCase() === 'x-user-defined' ? 'windows-1252' : label);
+    if (decoder) return decoder.encoding.startsWith('utf-16') ? new TextDecoder() : decoder;
+  }
+  return new TextDecoder();
 }
 
 async function requestSummary(target: URL): Promise<Summary | null> {
@@ -60,7 +93,8 @@ async function requestSummary(target: URL): Promise<Summary | null> {
     if (!response.body) return null;
     // A detached template keeps parsed scripts and external resources inert.
     const template = document.createElement('template');
-    template.innerHTML = await readPrefix(response.body);
+    const bytes = await readPrefix(response.body);
+    template.innerHTML = htmlDecoder(bytes, response.headers.get('content-type') ?? '').decode(bytes);
     const content = template.content;
     const meta = (selector: string) => content.querySelector<HTMLMetaElement>(selector)?.content.trim();
     const title = (meta('meta[property="og:title" i]') || content.querySelector('title')?.textContent?.trim() || '').slice(0, 300);

@@ -55,3 +55,31 @@ it('keeps the note readable after a CORS failure', async () => {
   await view.findByText(/取得できませんでした/);
   expect(view.getByRole('link').getAttribute('href')).toBe('https://blocked.test/');
 });
+
+it.each([
+  ['header', 'text/html; charset="Shift_JIS"', '<meta charset="UTF-8">'],
+  ['meta', 'text/html', '<meta charset="Shift_JIS">'],
+  ['legacy', 'text/html; charset=unknown', '<meta content="text/html; charset=Shift_JIS" http-equiv="Content-Type">'],
+])('shows Japanese preview text using the %s declaration', async (id, type, declaration) => {
+  const ascii = new TextEncoder();
+  const japanese = new Uint8Array([0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea]); // 日本語 in Shift_JIS
+  const bytes = new Uint8Array([
+    ...ascii.encode(declaration + '<meta property="og:title" content="'), ...japanese,
+    ...ascii.encode('"><meta property="og:description" content="'), ...japanese, ...ascii.encode('">'),
+  ]);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(bytes, { headers: { 'Content-Type': type } })));
+  const view = render(NoteBody, {
+    note: { text: `https://${id}.test/`, visibility: 'public' } as entities.Note,
+    config: timelineStore.createDefaultColumn(1, 'homeTimeline', 'Home'),
+  });
+  await fireEvent.click(view.getByRole('button', { name: /プレビューを表示/ }));
+  expect(await view.findAllByText('日本語')).toHaveLength(2);
+});
+
+it('gives a UTF-8 BOM priority over a conflicting HTTP charset', async () => {
+  const bytes = new TextEncoder().encode('\uFEFF<title>日本語</title>');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(bytes, {
+    headers: { 'Content-Type': 'text/html; charset=Shift_JIS' },
+  })));
+  expect(await loadPreview('https://bom.test/')).toMatchObject({ title: '日本語' });
+});
