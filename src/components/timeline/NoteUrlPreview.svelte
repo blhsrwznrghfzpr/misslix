@@ -18,14 +18,17 @@
   {:then summary}
     {#if summary}
       <a href={link} target="_blank" rel="noopener noreferrer"
-        class="mt-1.5 block rounded border border-base-300 px-2.5 py-2 hover:bg-base-200">
+        class="mt-1.5 grid items-center gap-x-2 rounded border border-base-300 px-2.5 py-2 hover:bg-base-200"
+        class:grid-cols-2={summary.image && !imageFailed}>
         {#if summary.image && !imageFailed}
           <img src={summary.image.url} alt={summary.image.alt} referrerpolicy="no-referrer"
-            class="mb-2 max-h-64 max-w-full rounded object-contain" onerror={() => { imageFailed = true; }} />
+            class="mx-auto max-h-24 max-w-full rounded object-contain" onerror={() => { imageFailed = true; }} />
         {/if}
-        <span class="block truncate text-base-content/60">{host}</span>
-        {#if summary.title}<strong class="line-clamp-2 break-words">{summary.title}</strong>{/if}
-        {#if summary.description}<span class="line-clamp-2 break-words">{summary.description}</span>{/if}
+        <div class="min-w-0">
+          <span class="block truncate text-base-content/60">{host}</span>
+          {#if summary.title}<strong class="line-clamp-2 break-words">{summary.title}</strong>{/if}
+          {#if summary.description}<span class="line-clamp-2 break-words">{summary.description}</span>{/if}
+        </div>
       </a>
     {:else}
       <span role="status" class="block text-xs text-base-content/60">{host} のプレビューを取得できませんでした。</span>
