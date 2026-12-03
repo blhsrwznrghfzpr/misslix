@@ -11,68 +11,47 @@ it('extracts distinct visible MFM links, skipping silent links and code', () => 
   expect(previewLinks('**[site](https://example.org)** https://example.org/ ?[skip](https://silent.test) `https://code.test`')).toEqual(['https://example.org/']);
 });
 
-it('waits for CW expansion and renders metadata as text with the original destination', async () => {
-  const fetcher = vi.fn().mockResolvedValue(Response.json({
-    title: '<b>example</b>', description: '概要', url: 'javascript:unexpected',
-  }));
+function html(body: string) {
+  return new Response(body, { headers: { 'Content-Type': 'text/html; charset=UTF-8' } });
+}
+
+it('fetches the clicked URL only after CW expansion and a separate preview click', async () => {
+  const fetcher = vi.fn().mockResolvedValue(html('<meta property="og:title" content="&lt;b&gt;example&lt;/b&gt;"><meta property="og:description" content="概要">'));
   vi.stubGlobal('fetch', fetcher);
   const view = render(NoteBody, {
-    note: { cw: '注意', text: 'https://example.org/', visibility: 'public' } as entities.Note,
+    note: { cw: '注意', text: 'https://example.org/ https://other.test/', visibility: 'public' } as entities.Note,
     config: timelineStore.createDefaultColumn(1, 'homeTimeline', 'Home'),
-    hostUrl: 'https://cw.test',
   });
   expect(fetcher).not.toHaveBeenCalled();
   await fireEvent.click(view.getByRole('button', { name: 'コンテンツを表示' }));
+  expect(fetcher).not.toHaveBeenCalled();
+  await fireEvent.click(view.getByRole('button', { name: /プレビューを表示.*example.org/ }));
   const title = await view.findByText('<b>example</b>');
   expect(title.closest('a')?.href).toBe('https://example.org/');
   expect(title.querySelector('b')).toBeNull();
-  expect(fetcher.mock.calls[0][0].href).toBe('https://cw.test/url?url=https%3A%2F%2Fexample.org%2F');
-  expect(fetcher.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error' });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher.mock.calls[0][0].href).toBe('https://example.org/');
+  expect(fetcher.mock.calls[0][1]).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer' });
 });
 
-it('shares pending requests per instance and suppresses unavailable previews', async () => {
-  const fetcher = vi.fn().mockRejectedValue(new TypeError('CORS'));
+it('shares requests and falls back to standard HTML metadata', async () => {
+  const fetcher = vi.fn().mockResolvedValue(html('<title>例</title><meta name="description" content="紹介">'));
   vi.stubGlobal('fetch', fetcher);
-  const url = 'https://example.org/';
-  const first = loadPreview('https://one.test', url);
-  expect(loadPreview('https://one.test', url)).toBe(first);
-  expect(await first).toBeNull();
-  expect(await loadPreview('https://two.test', url)).toBeNull();
-  expect(await loadPreview('https://two.test', 'javascript:bad')).toBeNull();
-  expect(await loadPreview('https://two.test', 'https://user:pw@example.org')).toBeNull();
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  const first = loadPreview('https://fallback.test/#first');
+  expect(loadPreview('https://fallback.test/#second')).toBe(first);
+  expect(await first).toEqual({ title: '例', description: '紹介' });
+  expect(await loadPreview('javascript:bad')).toBeNull();
+  expect(await loadPreview('https://user:pw@example.org')).toBeNull();
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
-it('keeps the note link readable when the instance disables previews', async () => {
-  const fetcher = vi.fn().mockResolvedValue(Response.json({ error: { code: 'URL_PREVIEW_DISABLED' } }, { status: 403 }));
-  vi.stubGlobal('fetch', fetcher);
+it('keeps the note readable after a CORS failure', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
   const view = render(NoteBody, {
-    note: { text: 'https://example.org/', visibility: 'public' } as entities.Note,
+    note: { text: 'https://blocked.test/', visibility: 'public' } as entities.Note,
     config: timelineStore.createDefaultColumn(2, 'homeTimeline', 'Home'),
-    hostUrl: 'https://disabled.test',
   });
-  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
-  expect(await loadPreview('https://disabled.test', 'https://example.org/')).toBeNull();
-  expect(view.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['https://example.org/']);
-});
-
-it('probes a blocked origin once across different links and retries after cooldown', async () => {
-  vi.useFakeTimers();
-  try {
-    const fetcher = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockImplementation(async () => Response.json({ title: 'OK' }));
-    vi.stubGlobal('fetch', fetcher);
-    const blocked = 'https://blocked.test';
-    const first = loadPreview(blocked, 'https://example.org/first');
-    const second = loadPreview(blocked, 'https://example.org/second');
-    expect(await Promise.all([first, second])).toEqual([null, null]);
-    expect(await loadPreview(blocked, 'https://example.org/third')).toBeNull();
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(await loadPreview('https://available.test', 'https://example.org/first')).toMatchObject({ title: 'OK' });
-    vi.advanceTimersByTime(60_001);
-    expect(await loadPreview(blocked, 'https://example.org/first')).toMatchObject({ title: 'OK' });
-    expect(fetcher).toHaveBeenCalledTimes(3);
-  } finally {
-    vi.useRealTimers();
-  }
+  await fireEvent.click(view.getByRole('button', { name: /プレビューを表示/ }));
+  await view.findByText(/取得できませんでした/);
+  expect(view.getByRole('link').getAttribute('href')).toBe('https://blocked.test/');
 });
