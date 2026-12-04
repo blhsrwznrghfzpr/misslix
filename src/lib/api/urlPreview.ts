@@ -29,7 +29,7 @@ const cache = new Map<string, CacheEntry>();
 async function requestSummary(endpoint: URL): Promise<Summary | null> {
   try {
     const response = await fetch(endpoint, {
-      mode: 'cors', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+      mode: 'same-origin', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) return null;
@@ -46,11 +46,10 @@ async function requestSummary(endpoint: URL): Promise<Summary | null> {
 export function loadPreview(instance: string, link: string): Promise<Summary | null> {
   const host = instance && webUrl(instance.includes('://') ? instance : `https://${instance}`);
   const target = webUrl(link);
-  const worker = webUrl(import.meta.env.VITE_PREVIEW_WORKER_ORIGIN ?? '');
-  if (!host || host.protocol !== 'https:' || !target || worker?.protocol !== 'https:') {
+  if (!host || host.protocol !== 'https:' || !target) {
     return Promise.resolve(null);
   }
-  const endpoint = new URL('/preview', worker.origin);
+  const endpoint = new URL('/preview', window.location.origin);
   endpoint.searchParams.set('instance', host.origin);
   target.hash = '';
   endpoint.searchParams.set('url', target.href);

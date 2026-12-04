@@ -11,9 +11,12 @@ function parseWebUrl(value) {
 export default {
   async fetch(request, env) {
     const input = new URL(request.url);
-    if (input.pathname !== '/preview') return new Response(null, { status: 404 });
-    if (request.headers.get('Origin') !== env.APP_ORIGIN) return new Response(null, { status: 403 });
-    const headers = { 'Access-Control-Allow-Origin': env.APP_ORIGIN, 'Vary': 'Origin', 'Cache-Control': 'no-store' };
+    if (input.pathname !== '/preview') return env.ASSETS.fetch(request);
+    const origin = request.headers.get('Origin');
+    if ((origin && origin !== input.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') {
+      return new Response(null, { status: 403 });
+    }
+    const headers = { 'Cache-Control': 'no-store' };
     const empty = status => new Response(null, { status, headers });
     if (request.method !== 'GET') return empty(405);
 

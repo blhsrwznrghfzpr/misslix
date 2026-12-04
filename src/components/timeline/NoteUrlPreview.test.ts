@@ -1,12 +1,11 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import type { entities } from 'misskey-js';
 import { timelineStore } from '$lib/stores/timelines.svelte';
 import { loadPreview, previewLinks } from '$lib/api/urlPreview';
 import NoteBody from './NoteBody.svelte';
 
-beforeEach(() => vi.stubEnv('VITE_PREVIEW_WORKER_ORIGIN', 'https://preview.test'));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('extracts distinct visible MFM links, skipping silent links and code', () => {
   expect(previewLinks('**[site](https://example.org)** https://example.org/ ?[skip](https://silent.test) `https://code.test`')).toEqual(['https://example.org/']);
@@ -27,7 +26,7 @@ it('waits for CW expansion and renders metadata as text with the original destin
   const title = await view.findByText('<b>example</b>');
   expect(title.closest('a')?.href).toBe('https://example.org/');
   expect(title.querySelector('b')).toBeNull();
-  expect(fetcher.mock.calls[0][0].href).toBe('https://preview.test/preview?instance=https%3A%2F%2Fcw.test&url=https%3A%2F%2Fexample.org%2F');
+  expect(fetcher.mock.calls[0][0].href).toBe(`${window.location.origin}/preview?instance=https%3A%2F%2Fcw.test&url=https%3A%2F%2Fexample.org%2F`);
   expect(fetcher.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error' });
 });
 
@@ -55,12 +54,4 @@ it('keeps the note link readable when the instance disables previews', async () 
   await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
   expect(await loadPreview('https://disabled.test', 'https://example.org/')).toBeNull();
   expect(view.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['https://example.org/']);
-});
-
-it('keeps the note local when the worker is not configured', async () => {
-  vi.stubEnv('VITE_PREVIEW_WORKER_ORIGIN', '');
-  const fetcher = vi.fn();
-  vi.stubGlobal('fetch', fetcher);
-  expect(await loadPreview('https://one.test', 'https://example.org/unconfigured')).toBeNull();
-  expect(fetcher).not.toHaveBeenCalled();
 });
