@@ -2,8 +2,22 @@
 
 リポジトリ直下の `wrangler.jsonc` で、単一の Cloudflare Worker `misslix` を設定します。画面と PWA は `dist/` の静的アセット、同じオリジンの `GET /preview` は各アカウントの Misskey に問い合わせる経路です。
 
-1. 自動公開には GitHub リポジトリの Actions secrets に `CLOUDFLARE_ACCOUNT_ID` と Workers のデプロイ権限を持つ `CLOUDFLARE_API_TOKEN` を設定します。`main` への push または手動実行でアプリとプレビュー処理が一緒に公開されます。ローカルでは認証済みの状態で `pnpm install --frozen-lockfile`、`pnpm run deploy` を実行できます。
-2. Wrangler が表示した Worker の URL を開きます。リンクを含むノートでは `/preview` に受信元アカウントの登録先を渡し、タイトルと説明文を表示します。CW は展開後に取得します。
+## Workers Builds の設定
+
+この構成を `main` に反映してから、Cloudflare の Workers & Pages で GitHub リポジトリ `blhsrwznrghfzpr/misslix` を接続します。既存の Worker を使う場合は、その Worker の Settings → Build から接続します。
+
+| 項目 | 設定値 |
+|---|---|
+| Worker 名 | `misslix` |
+| 本番ブランチ | `main` |
+| ルートディレクトリ | リポジトリ直下 |
+| ビルドコマンド | `node --test preview-worker/index.test.mjs && pnpm build` |
+| デプロイコマンド | `pnpm dlx wrangler@4.171.0 deploy` |
+| ビルド環境変数 | `NODE_VERSION=24`、`PNPM_VERSION=10.33.2` |
+
+Cloudflare 側でビルド用 API トークンを作成または選択します。接続後は `main` の更新に合わせて Cloudflare がテストとビルドを実行し、成功すると画面とプレビュー API を一緒に公開します。[Workers Builds の設定](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+
+公開後は Cloudflare が表示する Worker の URL を開きます。リンクを含むノートでは `/preview` に受信元アカウントの登録先を渡し、タイトルと説明文を表示します。CW は展開後に取得します。
 
 ローカルで両方を試すには `pnpm build` の後に `pnpm dlx wrangler@4.171.0 dev` を実行します。Worker のテストは `node --test preview-worker/index.test.mjs` です。
 
