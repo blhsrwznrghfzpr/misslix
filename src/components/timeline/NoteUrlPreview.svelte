@@ -18,18 +18,27 @@
   {:then summary}
     {#if summary}
       <a href={link} target="_blank" rel="noopener noreferrer"
-        class="mt-1.5 block rounded border border-base-300 px-2.5 py-2 hover:bg-base-200">
+        class="mt-1.5 grid items-start gap-x-2 rounded border border-base-300 px-2.5 py-2 hover:bg-base-200"
+        class:with-image={summary.thumbnail && !imageFailed}>
         {#if summary.thumbnail && !imageFailed}
           <img src={summary.thumbnail} alt="リンク先のプレビュー画像" loading="lazy"
-            referrerpolicy="no-referrer" class="mb-1.5 max-h-64 max-w-full rounded object-contain"
+            referrerpolicy="no-referrer" class="mx-auto max-h-20 max-w-full rounded object-contain"
             onerror={() => { imageFailed = true; }} />
         {/if}
-        <span class="block truncate text-base-content/60">{host}</span>
-        {#if summary.title}<strong class="line-clamp-2 break-words">{summary.title}</strong>{/if}
-        {#if summary.description}<span class="line-clamp-2 break-words">{summary.description}</span>{/if}
+        <div class="min-w-0">
+          <span class="block truncate text-base-content/60">{host}</span>
+          {#if summary.title}<strong class="line-clamp-2 break-words">{summary.title}</strong>{/if}
+          {#if summary.description}<span class="line-clamp-4 break-words">{summary.description}</span>{/if}
+        </div>
       </a>
     {:else}
       <span role="status">プレビューを取得できませんでした。</span>
     {/if}
   {/await}
 {/if}
+
+<style>
+  .with-image {
+    grid-template-columns: min(25%, 5rem) minmax(0, 1fr);
+  }
+</style>
