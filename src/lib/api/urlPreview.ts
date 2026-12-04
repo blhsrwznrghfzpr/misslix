@@ -22,7 +22,7 @@ export function previewLinks(text: string): string[] {
   return [...links];
 }
 
-type Summary = { title: string; description: string };
+type Summary = { title: string; description: string; thumbnail?: string };
 type CacheEntry = { expires: number; result: Promise<Summary | null> };
 const cache = new Map<string, CacheEntry>();
 
@@ -37,7 +37,10 @@ async function requestSummary(endpoint: URL): Promise<Summary | null> {
     if (data?.sensitive || data?.error) return null;
     const title = typeof data?.title === 'string' ? data.title.trim().slice(0, 300) : '';
     const description = typeof data?.description === 'string' ? data.description.trim().slice(0, 600) : '';
-    return title || description ? { title, description } : null;
+    const image = typeof data?.thumbnail === 'string' ? webUrl(data.thumbnail) : null;
+    const thumbnail = image?.protocol === 'https:' && image.origin === endpoint.searchParams.get('instance')
+      ? image.href : undefined;
+    return title || description || thumbnail ? { title, description, thumbnail } : null;
   } catch {
     return null;
   }

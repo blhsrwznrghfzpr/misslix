@@ -69,6 +69,15 @@
     return params;
   }
 
+  function uniqueNotes(items: entities.Note[]): entities.Note[] {
+    const seen = new Set<string>();
+    return items.filter(note => {
+      if (seen.has(note.id)) return false;
+      seen.add(note.id);
+      return true;
+    });
+  }
+
   // 初期ノート取得
   async function fetchInitial() {
     if (loading) return;
@@ -81,8 +90,9 @@
         endpointInfo.restEndpoint as Parameters<typeof account.cli.request>[0],
         params as Parameters<typeof account.cli.request>[1],
       );
-      notes = (res as unknown as entities.Note[]).slice(0, config.maxNotes);
-      hasMore = notes.length >= 20;
+      const page = res as unknown as entities.Note[];
+      notes = uniqueNotes(page).slice(0, config.maxNotes);
+      hasMore = page.length >= 20;
       // ストリーミングでリアクション更新を受信するためsubNote購読
       onnotesloaded?.(notes.map(n => n.id));
     } catch (e) {
@@ -108,7 +118,7 @@
       hasMore = newNotes.length >= 20;
 
       // 古いノートを追加しつつ maxNotes を守る (スライディングウィンドウ: 上端を削る)
-      const combined = [...notes, ...newNotes];
+      const combined = uniqueNotes([...notes, ...newNotes]);
       notes = combined.length > config.maxNotes
         ? combined.slice(combined.length - config.maxNotes)
         : combined;
@@ -138,6 +148,7 @@
    * ストリーミング統合用: 上部に新しいノートを追加する
    */
   export function addNote(note: entities.Note) {
+    if (notes.some(existing => existing.id === note.id)) return;
     notes = [note, ...notes].slice(0, config.maxNotes);
   }
 

@@ -66,7 +66,7 @@ export default {
     upstream.searchParams.set('url', target.href);
     try {
       const response = await fetch(upstream, {
-        headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(6500),
+        headers: { Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(6500),
       });
       if (!response.ok || !response.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) {
         await response.body?.cancel();
@@ -76,7 +76,11 @@ export default {
       if (!data || data.sensitive || data.error) return empty(204);
       const title = typeof data.title === 'string' ? data.title.trim().slice(0, 300) : '';
       const description = typeof data.description === 'string' ? data.description.trim().slice(0, 600) : '';
-      return title || description ? Response.json({ title, description }, { headers }) : empty(204);
+      const image = typeof data.thumbnail === 'string' ? parseWebUrl(data.thumbnail) : null;
+      const thumbnail = image?.origin === server.origin ? image.href : null;
+      return title || description || thumbnail
+        ? Response.json({ title, description, ...(thumbnail && { thumbnail }) }, { headers })
+        : empty(204);
     } catch {
       return empty(502);
     }
