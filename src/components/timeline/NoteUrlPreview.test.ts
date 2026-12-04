@@ -13,7 +13,7 @@ it('extracts distinct visible MFM links, skipping silent links and code', () => 
 
 it('waits for CW expansion and renders metadata as text with the original destination', async () => {
   const fetcher = vi.fn().mockResolvedValue(Response.json({
-    title: '<b>example</b>', description: '概要', url: 'javascript:unexpected',
+    thumbnail: 'https://cw.test/proxy/preview.webp', title: '<b>example</b>', description: '概要', url: 'javascript:unexpected',
   }));
   vi.stubGlobal('fetch', fetcher);
   const view = render(NoteBody, {
@@ -26,6 +26,10 @@ it('waits for CW expansion and renders metadata as text with the original destin
   expect(fetcher).not.toHaveBeenCalled();
   await fireEvent.click(view.getByRole('button', { name: /プレビューを表示.*example.org/ }));
   const title = await view.findByText('<b>example</b>');
+  const image = view.getByAltText('リンク先のプレビュー画像');
+  expect(image.getAttribute('src')).toBe('https://cw.test/proxy/preview.webp');
+  await fireEvent.error(image);
+  expect(view.queryByAltText('リンク先のプレビュー画像')).toBeNull();
   expect(title.closest('a')?.href).toBe('https://example.org/');
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(view.getByRole('button', { name: /プレビューを表示.*second.example/ })).toBeTruthy();

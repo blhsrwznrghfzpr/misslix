@@ -89,3 +89,12 @@ test('rejects a redirect without requesting the destination', async t => {
   assert.equal(calls.mock.callCount(), 1);
   assert.equal(calls.mock.calls[0].arguments[1].redirect, 'manual');
 });
+
+test('accepts account-hosted thumbnails and omits third-party images', async t => {
+  const payload = { title: '記事', thumbnail: 'https://one.example/proxy/preview.webp' };
+  t.mock.method(globalThis, 'fetch', async () => Response.json(payload));
+  const preview = () => worker.fetch(request('https://one.example'), env).then(r => r.json());
+  assert.equal((await preview()).thumbnail, payload.thumbnail);
+  payload.thumbnail = 'https://other.example/tracker.png';
+  assert.equal((await preview()).thumbnail, undefined);
+});
