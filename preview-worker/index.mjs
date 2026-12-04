@@ -66,7 +66,7 @@ export default {
     upstream.searchParams.set('url', target.href);
     try {
       const response = await fetch(upstream, {
-        headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(6500),
+        headers: { Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(6500),
       });
       if (!response.ok || !response.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) {
         await response.body?.cancel();

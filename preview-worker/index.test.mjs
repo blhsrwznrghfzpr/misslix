@@ -22,7 +22,7 @@ test('uses each account origin without registration, forwarding only the target 
     assert.equal(url.pathname, '/url');
     assert.equal(url.searchParams.get('url'), 'https://article.test/story?a=b&c=d');
     assert.deepEqual(init.headers, { Accept: 'application/json' });
-    assert.equal(init.redirect, 'error');
+    assert.equal(init.redirect, 'manual');
   }
 });
 test('rejects invalid upstreams, other origins and rate-limited clients before fetching', async t => {
@@ -80,4 +80,12 @@ test('cancels a response that streams past the limit without a length header', a
   const result = await worker.fetch(request('https://one.example'), env);
   assert.equal(result.status, 502);
   assert.equal(cancelled, true);
+});
+
+test('rejects a redirect without requesting the destination', async t => {
+  const calls = t.mock.method(globalThis, 'fetch', async () => Response.redirect('https://other.example/'));
+  const result = await worker.fetch(request('https://one.example'), env);
+  assert.equal(result.status, 502);
+  assert.equal(calls.mock.callCount(), 1);
+  assert.equal(calls.mock.calls[0].arguments[1].redirect, 'manual');
 });
