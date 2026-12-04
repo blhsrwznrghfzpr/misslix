@@ -1,0 +1,50 @@
+function parseWebUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.username || url.password || !['https:', 'http:'].includes(url.protocol)) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const input = new URL(request.url);
+    if (input.pathname !== '/preview') return new Response(null, { status: 404 });
+    if (request.headers.get('Origin') !== env.APP_ORIGIN) return new Response(null, { status: 403 });
+    const headers = { 'Access-Control-Allow-Origin': env.APP_ORIGIN, 'Vary': 'Origin', 'Cache-Control': 'no-store' };
+    const empty = status => new Response(null, { status, headers });
+    if (request.method !== 'GET') return empty(405);
+
+    const instance = input.searchParams.get('instance');
+    const server = parseWebUrl(instance);
+    if (server?.protocol !== 'https:' || server.origin !== instance || !env.MISSKEY_ORIGINS.includes(instance)) {
+      return empty(403);
+    }
+    const target = parseWebUrl(input.searchParams.get('url'));
+    if (!target || target.href.length > 8192) return empty(400);
+    const limit = await env.PREVIEW_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'unknown' });
+    if (!limit.success) return empty(429);
+
+    const upstream = new URL('/url', server.origin);
+    target.hash = '';
+    upstream.searchParams.set('url', target.href);
+    try {
+      const response = await fetch(upstream, {
+        headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(6500),
+      });
+      if (!response.ok || !response.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) {
+        await response.body?.cancel();
+        return empty(502);
+      }
+      const data = await response.json();
+      if (!data || data.sensitive || data.error) return empty(204);
+      const title = typeof data.title === 'string' ? data.title.trim().slice(0, 300) : '';
+      const description = typeof data.description === 'string' ? data.description.trim().slice(0, 600) : '';
+      return title || description ? Response.json({ title, description }, { headers }) : empty(204);
+    } catch {
+      return empty(502);
+    }
+  },
+};

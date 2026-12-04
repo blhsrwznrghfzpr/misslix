@@ -33,6 +33,7 @@ jobs:
       - run: pnpm build
         env:
           GITHUB_PAGES: true
+          VITE_PREVIEW_WORKER_ORIGIN: ${{ vars.VITE_PREVIEW_WORKER_ORIGIN }}
 
       - uses: actions/upload-pages-artifact@v3
         with:
