@@ -11,11 +11,7 @@
     ]
   },
   "main": "preview-worker/index.mjs",
-  "vars": {
-    "MISSKEY_ORIGINS": [
-      "https://misskey.grid-space.io"
-    ]
-  },
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "ratelimits": [
     {
       "name": "PREVIEW_LIMIT",

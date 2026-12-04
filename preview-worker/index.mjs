@@ -8,6 +8,14 @@ function parseWebUrl(value) {
   }
 }
 
+function isPublicHostname(hostname) {
+  const labels = hostname.split('.');
+  return labels.length >= 2 && hostname.length <= 253 &&
+    labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
+    !/^\d+$/.test(labels.at(-1)) &&
+    !/(?:^|\.)(?:localhost|local|internal|home\.arpa)$/.test(hostname);
+}
+
 export default {
   async fetch(request, env) {
     const input = new URL(request.url);
@@ -22,7 +30,7 @@ export default {
 
     const instance = input.searchParams.get('instance');
     const server = parseWebUrl(instance);
-    if (server?.protocol !== 'https:' || server.origin !== instance || !env.MISSKEY_ORIGINS.includes(instance)) {
+    if (server?.protocol !== 'https:' || server.origin !== instance || server.port || !isPublicHostname(server.hostname) || server.origin === input.origin) {
       return empty(403);
     }
     const target = parseWebUrl(input.searchParams.get('url'));
