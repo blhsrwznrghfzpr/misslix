@@ -201,7 +201,7 @@
   {/if}
 
   {#if hostUrl && bodyText && (!hasCw || cwExpanded)}
-    {#each previewLinks(bodyText) as link (link)}
+    {#each previewLinks(bodyText) as link (`${hostUrl}\n${link}`)}
       <NoteUrlPreview instance={hostUrl} {link} />
     {/each}
   {/if}

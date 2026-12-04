@@ -17,7 +17,7 @@
 
 Cloudflare 側でビルド用 API トークンを作成または選択します。接続後は `main` の更新に合わせて Cloudflare がテストとビルドを実行し、成功すると画面とプレビュー API を一緒に公開します。[Workers Builds の設定](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
 
-公開後は Cloudflare が表示する Worker の URL を開きます。リンクを含むノートでは `/preview` に受信元アカウントの登録先を渡し、タイトルと説明文を表示します。CW は展開後に取得します。
+公開後は Cloudflare が表示する Worker の URL を開きます。各 URL の「プレビューを表示」を押したときだけ、受信元アカウントの登録先を使ってタイトルと説明文を取得します。CW を展開すると、同じボタンが表示されます。
 
 ローカルで両方を試すには `pnpm build` の後に `pnpm dlx wrangler@4.171.0 dev` を実行します。Worker のテストは `node --test preview-worker/index.test.mjs` です。
 

@@ -17,14 +17,18 @@ it('waits for CW expansion and renders metadata as text with the original destin
   }));
   vi.stubGlobal('fetch', fetcher);
   const view = render(NoteBody, {
-    note: { cw: '注意', text: 'https://example.org/', visibility: 'public' } as entities.Note,
+    note: { cw: '注意', text: 'https://example.org/ https://second.example/', visibility: 'public' } as entities.Note,
     config: timelineStore.createDefaultColumn(1, 'homeTimeline', 'Home'),
     hostUrl: 'https://cw.test',
   });
   expect(fetcher).not.toHaveBeenCalled();
   await fireEvent.click(view.getByRole('button', { name: 'コンテンツを表示' }));
+  expect(fetcher).not.toHaveBeenCalled();
+  await fireEvent.click(view.getByRole('button', { name: /プレビューを表示.*example.org/ }));
   const title = await view.findByText('<b>example</b>');
   expect(title.closest('a')?.href).toBe('https://example.org/');
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(view.getByRole('button', { name: /プレビューを表示.*second.example/ })).toBeTruthy();
   expect(title.querySelector('b')).toBeNull();
   expect(fetcher.mock.calls[0][0].href).toBe(`${window.location.origin}/preview?instance=https%3A%2F%2Fcw.test&url=https%3A%2F%2Fexample.org%2F`);
   expect(fetcher.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error' });
@@ -51,6 +55,8 @@ it('keeps the note link readable when the instance disables previews', async () 
     config: timelineStore.createDefaultColumn(2, 'homeTimeline', 'Home'),
     hostUrl: 'https://disabled.test',
   });
+  expect(fetcher).not.toHaveBeenCalled();
+  await fireEvent.click(view.getByRole('button', { name: /プレビューを表示/ }));
   await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
   expect(await loadPreview('https://disabled.test', 'https://example.org/')).toBeNull();
   expect(view.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['https://example.org/']);
