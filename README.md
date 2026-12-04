@@ -28,7 +28,7 @@ Misskey 向けのマルチアカウント・マルチカラム Web クライア�
 | スタイリング | Tailwind CSS 4 + daisyUI 5 |
 | ビルド | Vite 8 |
 | テスト | Vitest + Testing Library |
-| デプロイ | Cloudflare Workers (静的アセット) |
+| デプロイ | Cloudflare Workers Builds（静的アセットとプレビュー API） |
 | Misskey API | misskey-js |
 | MFM パーサー | mfm-js |
 | 絵文字 | @discordapp/twemoji |
@@ -51,10 +51,9 @@ pnpm test
 
 # ビルド
 pnpm build
-
-# Cloudflare Workers へデプロイ
-pnpm deploy
 ```
+
+本番は Cloudflare Workers Builds から公開します。[初回設定と公開手順](preview-worker/README.md)
 
 ## プロジェクト構成
 

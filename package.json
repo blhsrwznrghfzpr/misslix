@@ -16,8 +16,8 @@
     "test:component": "vitest run --config vitest.config.ts --include 'src/components/**/*.test.ts'",
     "test:e2e": "bash scripts/test-e2e.sh",
     "test:e2e:run": "vitest run --config vitest.e2e.config.ts",
-    "deploy": "pnpm build && wrangler deploy",
-    "deploy:preview": "pnpm build && wrangler deploy --env preview"
+    "deploy": "pnpm build && pnpm dlx wrangler@4.171.0 deploy",
+    "deploy:preview": "pnpm build && pnpm dlx wrangler@4.171.0 versions upload"
   },
   "dependencies": {
     "@discordapp/twemoji": "^16.0.1",
