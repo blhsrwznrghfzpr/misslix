@@ -44,3 +44,40 @@ test('serves app requests from the bundled static assets', async () => {
   } };
   assert.equal(await (await worker.fetch(request, { ...env, ASSETS })).text(), 'MissLIX');
 });
+
+test('accepts a 64 KiB JSON response with a split UTF-8 character', async t => {
+  const json = JSON.stringify({ title: '記事' });
+  const bytes = new TextEncoder().encode(json);
+  const padded = new Uint8Array(64 * 1024).fill(32);
+  padded.set(bytes);
+  const split = bytes.indexOf(0xe8) + 1;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(padded.subarray(0, split));
+      controller.enqueue(padded.subarray(split));
+      controller.close();
+    },
+  });
+  t.mock.method(globalThis, 'fetch', async () => new Response(body, {
+    headers: { 'Content-Type': 'application/json' },
+  }));
+  const result = await worker.fetch(request('https://one.example'), env);
+  assert.deepEqual(await result.json(), { title: '記事', description: '' });
+});
+
+test('cancels a response that streams past the limit without a length header', async t => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(64 * 1024));
+      controller.enqueue(new Uint8Array(1));
+    },
+    cancel() { cancelled = true; },
+  });
+  t.mock.method(globalThis, 'fetch', async () => new Response(body, {
+    headers: { 'Content-Type': 'application/json' },
+  }));
+  const result = await worker.fetch(request('https://one.example'), env);
+  assert.equal(result.status, 502);
+  assert.equal(cancelled, true);
+});

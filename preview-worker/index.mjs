@@ -16,6 +16,29 @@ function isPublicHostname(hostname) {
     !/(?:^|\.)(?:localhost|local|internal|home\.arpa)$/.test(hostname);
 }
 
+const MAX_PREVIEW_BYTES = 64 * 1024;
+
+async function readPreviewJson(response) {
+  const reader = response.body.getReader();
+  const buffer = new Uint8Array(MAX_PREVIEW_BYTES);
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > buffer.length - length) {
+        await reader.cancel();
+        throw new RangeError('Preview response exceeds size limit');
+      }
+      buffer.set(value, length);
+      length += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return JSON.parse(new TextDecoder().decode(buffer.subarray(0, length)));
+}
+
 export default {
   async fetch(request, env) {
     const input = new URL(request.url);
@@ -49,7 +72,7 @@ export default {
         await response.body?.cancel();
         return empty(502);
       }
-      const data = await response.json();
+      const data = await readPreviewJson(response);
       if (!data || data.sensitive || data.error) return empty(204);
       const title = typeof data.title === 'string' ? data.title.trim().slice(0, 300) : '';
       const description = typeof data.description === 'string' ? data.description.trim().slice(0, 600) : '';
