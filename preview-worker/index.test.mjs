@@ -81,3 +81,12 @@ test('cancels a response that streams past the limit without a length header', a
   assert.equal(result.status, 502);
   assert.equal(cancelled, true);
 });
+
+test('accepts account-hosted thumbnails and omits third-party images', async t => {
+  const payload = { title: '記事', thumbnail: 'https://one.example/proxy/preview.webp' };
+  t.mock.method(globalThis, 'fetch', async () => Response.json(payload));
+  const preview = () => worker.fetch(request('https://one.example'), env).then(r => r.json());
+  assert.equal((await preview()).thumbnail, payload.thumbnail);
+  payload.thumbnail = 'https://other.example/tracker.png';
+  assert.equal((await preview()).thumbnail, undefined);
+});
