@@ -80,7 +80,7 @@
 
     try {
       const results = await Promise.allSettled(
-        sourceColumns.map(async (source) => {
+        sourceColumns.map(async (source, sourceIndex) => {
           const runtime = runtimes.get(source.accountId);
           if (!runtime) return [];
 
@@ -100,7 +100,7 @@
 
           // 最古ID記録
           if (notes.length > 0) {
-            oldestPerSource.set(source.accountId, notes[notes.length - 1].id);
+            oldestPerSource.set(sourceIndex, notes[notes.length - 1].id);
           }
 
           return notes.map(note => ({
@@ -118,7 +118,7 @@
       );
 
       store.addNotesBulk(allItems);
-      hasMore = allItems.length >= 20;
+      hasMore = results.some(r => r.status === 'fulfilled' && r.value.length >= 20);
 
       const noteIds = store.notes.map(w => w.note.id);
       onnotesloaded?.(noteIds);
@@ -136,14 +136,14 @@
 
     try {
       const results = await Promise.allSettled(
-        sourceColumns.map(async (source) => {
+        sourceColumns.map(async (source, sourceIndex) => {
           const runtime = runtimes.get(source.accountId);
           if (!runtime) return [];
 
           const endpointInfo = CHANNEL_ENDPOINTS[source.channel];
           if (!endpointInfo.restEndpoint) return [];
 
-          const untilId = oldestPerSource.get(source.accountId);
+          const untilId = oldestPerSource.get(sourceIndex);
           const params: Record<string, unknown> = { limit: 20 };
           if (endpointInfo.paramKey && source.channelId) {
             params[endpointInfo.paramKey] = source.channelId;
@@ -159,7 +159,7 @@
           const notes = res as unknown as entities.Note[];
 
           if (notes.length > 0) {
-            oldestPerSource.set(source.accountId, notes[notes.length - 1].id);
+            oldestPerSource.set(sourceIndex, notes[notes.length - 1].id);
           }
 
           return notes.map(note => ({
@@ -177,7 +177,7 @@
       );
 
       store.addNotesBulk(allItems, true);
-      hasMore = allItems.some((_, __, arr) => arr.length >= 20);
+      hasMore = results.some(r => r.status === 'fulfilled' && r.value.length >= 20);
     } catch (e) {
       error = e instanceof Error ? e.message : '追加読み込みに失敗しました';
     } finally {

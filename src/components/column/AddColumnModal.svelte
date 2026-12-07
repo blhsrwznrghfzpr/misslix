@@ -48,6 +48,14 @@
   let manualAccountId = $state<number | null>(null);
   let manualChannel = $state<ChannelType | null>(null);
 
+  let antennaRequest = $state(0);
+  const manualAntennas = $derived.by(() => {
+    if (!open || step !== 'merge' || mergeMode !== 'manual' ||
+        manualChannel !== 'antenna' || manualAccountId === null) return;
+    void antennaRequest;
+    return runtimes.get(manualAccountId)?.cli.request('antennas/list', {});
+  });
+
   const CHANNEL_LABELS: Record<ChannelType, string> = {
     homeTimeline: 'ホーム',
     localTimeline: 'ローカル',
@@ -275,16 +283,17 @@
   }
 
   // マニュアル: ソース追加
-  function addManualSource() {
+  function addManualSource(antenna?: ListItem) {
     if (manualAccountId === null || manualChannel === null) return;
-    if (manualChannel === 'mergeTimeline') return;
+    if (manualChannel === 'mergeTimeline' || (manualChannel === 'antenna' && !antenna)) return;
     const account = accountStore.findById(manualAccountId);
     const host = account?.hostUrl?.replace(/^https?:\/\//, '') ?? '?';
     const color = account?.themeColor ?? ACCENT_COLORS[mergeSources.length % ACCENT_COLORS.length];
     mergeSources = [...mergeSources, {
       accountId: manualAccountId,
       channel: manualChannel,
-      channelName: `${CHANNEL_LABELS[manualChannel]}@${host}`,
+      channelId: antenna?.id,
+      channelName: antenna?.name ?? `${CHANNEL_LABELS[manualChannel]}@${host}`,
       color,
     }];
     manualChannel = null;
@@ -748,6 +757,7 @@
             <label class="text-[0.6rem] text-base-content/50 mb-0.5 block">アカウント</label>
             <select
               class="select select-bordered select-xs w-full"
+              aria-label="アカウント"
               bind:value={manualAccountId}
             >
               <option value={null}>選択...</option>
@@ -762,6 +772,7 @@
             <label class="text-[0.6rem] text-base-content/50 mb-0.5 block">タイムライン</label>
             <select
               class="select select-bordered select-xs w-full"
+              aria-label="タイムライン"
               bind:value={manualChannel}
             >
               <option value={null}>選択...</option>
@@ -770,15 +781,41 @@
               {/each}
             </select>
           </div>
-          <button
-            class="btn btn-primary btn-xs btn-square shrink-0"
-            disabled={manualAccountId === null || manualChannel === null}
-            onclick={addManualSource}
-            title="追加"
-          >
-            <Plus class="w-3 h-3" aria-hidden="true" />
-          </button>
+          {#if manualChannel !== 'antenna'}
+            <button
+              class="btn btn-primary btn-xs btn-square shrink-0"
+              disabled={manualAccountId === null || manualChannel === null}
+              onclick={() => addManualSource()}
+              title="追加"
+            >
+              <Plus class="w-3 h-3" aria-hidden="true" />
+            </button>
+          {/if}
         </div>
+        {#if manualChannel === 'antenna' && manualAccountId !== null}
+          {#key manualAccountId}
+            {#if manualAntennas}
+              {#await manualAntennas}
+                <p role="status">アンテナを読み込み中…</p>
+              {:then antennas}
+                <div class="flex flex-wrap gap-2" role="group" aria-label="追加するアンテナ">
+                  {#each antennas as antenna (antenna.id)}
+                    <button class="btn btn-outline btn-sm" onclick={() => addManualSource(antenna)}>
+                      <Plus class="w-3 h-3" aria-hidden="true" />{antenna.name}
+                    </button>
+                  {:else}
+                    <p>このアカウントにはアンテナがありません</p>
+                  {/each}
+                </div>
+              {:catch}
+                <p role="alert">アンテナの取得に失敗しました</p>
+                <button class="btn btn-xs" onclick={() => antennaRequest++}>再試行</button>
+              {/await}
+            {:else}
+              <p>アカウントに接続できていません</p>
+            {/if}
+          {/key}
+        {/if}
       {/if}
 
       <!-- 選択されたソース一覧 -->
@@ -793,7 +830,13 @@
                   style="background-color: {source.color};"
                   aria-hidden="true"
                 ></span>
-                <span class="flex-1 truncate">{source.channelName}</span>
+                <span class="flex-1 truncate">
+                  {source.channelName}
+                  {#if source.channel === 'antenna'}
+                    {@const account = accountStore.findById(source.accountId)}
+                    {#if account}(@{account.userName}@{account.hostUrl.replace(/^https?:\/\//, '')}){/if}
+                  {/if}
+                </span>
                 <button
                   class="btn btn-ghost btn-xs btn-square opacity-50 hover:opacity-100"
                   onclick={() => removeSource(i)}
