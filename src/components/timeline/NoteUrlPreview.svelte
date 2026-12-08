@@ -8,7 +8,7 @@
 
   function measureThumbnail(image: HTMLImageElement) {
     function measure() {
-      wide = image.naturalHeight > 0 && image.naturalWidth >= 2 * image.naturalHeight;
+      wide = image.naturalHeight > 0 && image.naturalWidth * 2 > image.naturalHeight * 3;
     }
     image.addEventListener('load', measure);
     if (image.complete) measure();
