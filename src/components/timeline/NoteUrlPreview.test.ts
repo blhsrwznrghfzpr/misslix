@@ -66,7 +66,7 @@ it('keeps the note link readable when the instance disables previews', async () 
   expect(view.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['https://example.org/']);
 });
 
-it.each([[199, false], [200, true], [201, true]] as const)(
+it.each([[149, false], [150, false], [151, true]] as const)(
   'lays out a %d × 100 thumbnail after opening the preview', async (width, stacked) => {
     const hostUrl = 'https://layout.test';
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({
