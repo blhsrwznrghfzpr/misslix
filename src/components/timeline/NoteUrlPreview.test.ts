@@ -65,3 +65,27 @@ it('keeps the note link readable when the instance disables previews', async () 
   expect(await loadPreview('https://disabled.test', 'https://example.org/')).toBeNull();
   expect(view.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['https://example.org/']);
 });
+
+it.each([[199, false], [200, true], [201, true]] as const)(
+  'lays out a %d × 100 thumbnail after opening the preview', async (width, stacked) => {
+    const hostUrl = 'https://layout.test';
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      title: '記事', thumbnail: hostUrl + '/thumbnail',
+    })));
+    const view = render(NoteBody, {
+      note: { text: 'https://example.org/' + width, visibility: 'public' } as entities.Note,
+      config: timelineStore.createDefaultColumn(1, 'homeTimeline', 'Home'), hostUrl,
+    });
+    await fireEvent.click(view.getByRole('button', { name: /プレビューを表示/ }));
+    const image = await view.findByAltText('リンク先のプレビュー画像');
+    Object.defineProperties(image, { naturalWidth: { value: width }, naturalHeight: { value: 100 } });
+    await fireEvent.load(image);
+    const card = image.closest('a')!;
+    expect(card.classList.contains('wide-image')).toBe(stacked);
+    expect(card.classList.contains('with-image')).toBe(!stacked);
+    await fireEvent.error(image);
+    expect(card.classList.contains('wide-image')).toBe(false);
+    expect(card.classList.contains('with-image')).toBe(false);
+    expect(card.textContent).toContain('記事');
+  },
+);
