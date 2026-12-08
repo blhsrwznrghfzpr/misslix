@@ -4,6 +4,17 @@
   let { instance, link }: { instance: string; link: string } = $props();
   let result = $state<ReturnType<typeof loadPreview>>();
   let imageFailed = $state(false);
+  let wide = $state(false);
+
+  function measureThumbnail(image: HTMLImageElement) {
+    function measure() {
+      wide = image.naturalHeight > 0 && image.naturalWidth >= 2 * image.naturalHeight;
+    }
+    image.addEventListener('load', measure);
+    if (image.complete) measure();
+    return { destroy: () => image.removeEventListener('load', measure) };
+  }
+
   const host = $derived(new URL(link).host);
 </script>
 
@@ -19,9 +30,10 @@
     {#if summary}
       <a href={link} target="_blank" rel="noopener noreferrer"
         class="mt-1.5 grid items-start gap-x-2 rounded border border-base-300 px-2.5 py-2 hover:bg-base-200"
-        class:with-image={summary.thumbnail && !imageFailed}>
+        class:with-image={summary.thumbnail && !imageFailed && !wide}
+        class:wide-image={summary.thumbnail && !imageFailed && wide}>
         {#if summary.thumbnail && !imageFailed}
-          <img src={summary.thumbnail} alt="リンク先のプレビュー画像" loading="lazy"
+          <img use:measureThumbnail src={summary.thumbnail} alt="リンク先のプレビュー画像" loading="lazy"
             referrerpolicy="no-referrer" class="mx-auto max-h-20 max-w-full rounded object-contain"
             onerror={() => { imageFailed = true; }} />
         {/if}
@@ -40,5 +52,13 @@
 <style>
   .with-image {
     grid-template-columns: min(25%, 5rem) minmax(0, 1fr);
+  }
+  .wide-image {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.5rem;
+  }
+  .wide-image img {
+    max-height: none;
+    height: auto;
   }
 </style>
