@@ -50,3 +50,37 @@ it('selects only a complete custom emoji name on Enter', async () => {
   await fireEvent.keyDown(input, { key: 'Enter' });
   expect(onselect).toHaveBeenCalledExactlyOnceWith('wave');
 });
+
+it('fills an unscrollable search page and responds when the viewport grows', async () => {
+  const accountEmojis = Array.from({ length: 137 }, (_, i) => ({
+    name: 'fit_' + i, aliases: [], category: '', url: '',
+  } as entities.EmojiDetailed));
+  const view = render(EmojiPickerPopup, { accountEmojis, onselect: vi.fn() });
+  const input = view.getByRole('textbox');
+  const scroll = input.closest('[role="dialog"]')!.querySelector('.overflow-y-auto')!;
+  const count = () => scroll.querySelectorAll('[aria-label^=":fit_"]').length;
+  let height = 60;
+  let resize = () => {};
+  const disconnect = vi.fn();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect = disconnect;
+  });
+  try {
+    Object.defineProperties(scroll, {
+      clientHeight: { get: () => height },
+      scrollHeight: { get: () => Math.max(height, count()) },
+    });
+    await fireEvent.input(input, { target: { value: 'fit_' } });
+    await vi.waitFor(() => expect(count()).toBe(120));
+    height = 140;
+    resize();
+    await vi.waitFor(() => expect(count()).toBe(137));
+    await fireEvent.input(input, { target: { value: 'fit_136' } });
+    expect(count()).toBe(1);
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

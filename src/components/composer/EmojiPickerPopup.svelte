@@ -136,6 +136,29 @@
     if (scrollEl) scrollEl.scrollTop = 0;
   });
 
+  // スクロールできない間は、描画後の実寸を見て次のページを追加する。
+  $effect(() => {
+    const el = scrollEl;
+    const count = displayCount;
+    const total = customSearchResults.length;
+    searchQuery;
+    if (!el || count >= total) return;
+
+    function fillIfNeeded() {
+      if (el && el.clientHeight > 0 && el.scrollHeight <= el.clientHeight) {
+        displayCount = Math.min(count + PAGE_SIZE, total);
+      }
+    }
+
+    const frame = requestAnimationFrame(fillIfNeeded);
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(fillIfNeeded);
+    observer?.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  });
+
   // マウント時に検索フォームにフォーカス
   $effect(() => {
     if (searchInputEl) {
