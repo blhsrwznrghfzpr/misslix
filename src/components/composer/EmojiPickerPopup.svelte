@@ -69,10 +69,6 @@
   // Unicode絵文字の検索結果 (完全一致優先、上限50件)
   const unicodeSearchResults = $derived(searchUnicodeEmojis(searchQuery, allUnicodeEmojis));
 
-  // 後方互換: searchResults は customSearchResults を指す (既存ロジック用)
-  const searchResults = $derived(customSearchResults);
-
-  // 完全一致する絵文字があるか (Enterキー送信判定用) - カスタム絵文字のみ
   const exactMatch = $derived(
     customSearchResults.length > 0 &&
       customSearchResults[0].name.toLowerCase() === searchQuery.trim().toLowerCase()
@@ -81,8 +77,9 @@
   const isSearching = $derived(searchQuery.trim().length > 0);
 
   // 表示する絵文字リスト (無限スクロール対応)
-  const displayedEmojis = $derived(accountEmojis.slice(0, displayCount));
-  const hasMore = $derived(displayCount < accountEmojis.length);
+  const candidates = $derived(isSearching ? customSearchResults : accountEmojis);
+  const displayedEmojis = $derived(candidates.slice(0, displayCount));
+  const hasMore = $derived(displayCount < candidates.length);
 
   // 現在のUnicodeカテゴリの絵文字 (無限スクロール対応)
   const currentGroup = $derived(unicodeEmojiGroups[activeGroupIndex]);
@@ -124,9 +121,9 @@
     if (!scrollEl) return;
     const { scrollTop, scrollHeight, clientHeight } = scrollEl;
     if (scrollHeight - scrollTop - clientHeight < 100) {
-      if (activeTab === 'custom' && hasMore) {
-        displayCount = Math.min(displayCount + PAGE_SIZE, accountEmojis.length);
-      } else if (activeTab === 'unicode' && hasMoreUnicode) {
+      if ((isSearching || activeTab === 'custom') && hasMore) {
+        displayCount = Math.min(displayCount + PAGE_SIZE, candidates.length);
+      } else if (!isSearching && activeTab === 'unicode' && hasMoreUnicode) {
         displayCount = Math.min(displayCount + PAGE_SIZE, currentGroup.emojis.length);
       }
     }
@@ -137,6 +134,29 @@
     searchQuery; activeTab; activeGroupIndex; // 依存
     displayCount = PAGE_SIZE;
     if (scrollEl) scrollEl.scrollTop = 0;
+  });
+
+  // スクロールできない間は、描画後の実寸を見て次のページを追加する。
+  $effect(() => {
+    const el = scrollEl;
+    const count = displayCount;
+    const total = customSearchResults.length;
+    searchQuery;
+    if (!el || count >= total) return;
+
+    function fillIfNeeded() {
+      if (el && el.clientHeight > 0 && el.scrollHeight <= el.clientHeight) {
+        displayCount = Math.min(count + PAGE_SIZE, total);
+      }
+    }
+
+    const frame = requestAnimationFrame(fillIfNeeded);
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(fillIfNeeded);
+    observer?.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
   });
 
   // マウント時に検索フォームにフォーカス
@@ -151,7 +171,7 @@
       onclose?.();
     } else if (e.key === 'Enter' && exactMatch && activeTab === 'custom') {
       e.preventDefault();
-      handleSelect(searchResults[0].name);
+      handleSelect(customSearchResults[0].name);
     }
   }
 
@@ -218,7 +238,7 @@
             {/if}
           </div>
           <div class="flex flex-wrap gap-0.5 mb-2">
-            {#each customSearchResults as emoji, i (emoji.name)}
+            {#each displayedEmojis as emoji, i (emoji.name)}
               <button
                 class="emoji-btn flex items-center justify-center w-8 h-8 rounded transition-colors duration-100 {i === 0 && exactMatch ? 'bg-primary/20 hover:bg-primary/30 ring-1 ring-primary/50' : 'hover:bg-base-200'}"
                 title="{i === 0 && exactMatch ? '↵ ' : ''}:{emoji.name}:"
