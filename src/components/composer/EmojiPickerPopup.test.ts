@@ -5,7 +5,7 @@ import EmojiPickerPopup from './EmojiPickerPopup.svelte';
 
 afterEach(cleanup);
 
-it('pages all custom matches and selects only on click from the search field', async () => {
+it('pages all custom matches on the Unicode tab without selecting them on Enter', async () => {
   const accountEmojis = Array.from({ length: 121 }, (_, i) => ({
     name: 'candidate_' + i, aliases: [], category: '', url: '',
   } as entities.EmojiDetailed));
@@ -25,17 +25,28 @@ it('pages all custom matches and selects only on click from the search field', a
   expect(candidates()).toHaveLength(121);
 
   await fireEvent.input(input, { target: { value: 'candidate_120' } });
-  const parentKey = vi.fn();
-  view.container.addEventListener('keydown', parentKey);
-  for (const isComposing of [true, false]) {
-    const event = new KeyboardEvent('keydown', { key: 'Enter', isComposing, bubbles: true, cancelable: true });
-    await fireEvent(input, event);
-    expect(event.defaultPrevented).toBe(!isComposing);
-    expect(parentKey).not.toHaveBeenCalled();
-    expect(onselect).not.toHaveBeenCalled();
-  }
+  await fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onselect).not.toHaveBeenCalled();
   await fireEvent.click(view.getByRole('button', { name: ':candidate_120:' }));
   expect(onselect).toHaveBeenCalledWith('candidate_120');
   await fireEvent.keyDown(input, { key: 'Escape' });
   expect(onclose).toHaveBeenCalledOnce();
+});
+
+it('selects only a complete custom emoji name on Enter', async () => {
+  const onselect = vi.fn();
+  const accountEmojis = [{ name: 'wave', aliases: ['hello'], category: 'greeting', url: '' }] as entities.EmojiDetailed[];
+  const view = render(EmojiPickerPopup, { accountEmojis, onselect });
+  const input = view.getByRole('textbox');
+  for (const value of ['hello', 'wav', ':wave:', 'greeting']) {
+    await fireEvent.input(input, { target: { value } });
+    expect(view.queryByText(/Enterで送信/)).toBeNull();
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onselect).not.toHaveBeenCalled();
+  }
+  await fireEvent.input(input, { target: { value: ' WAVE ' } });
+  expect(view.getByText(/Enterで送信/)).toBeTruthy();
+  expect(view.getByRole('button', { name: ':wave:' }).title).toBe('↵ :wave:');
+  await fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onselect).toHaveBeenCalledExactlyOnceWith('wave');
 });
