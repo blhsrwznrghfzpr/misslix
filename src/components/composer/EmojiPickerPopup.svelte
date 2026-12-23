@@ -69,20 +69,12 @@
   // Unicode絵文字の検索結果 (完全一致優先、上限50件)
   const unicodeSearchResults = $derived(searchUnicodeEmojis(searchQuery, allUnicodeEmojis));
 
-  // 後方互換: searchResults は customSearchResults を指す (既存ロジック用)
-  const searchResults = $derived(customSearchResults);
-
-  // 完全一致する絵文字があるか (Enterキー送信判定用) - カスタム絵文字のみ
-  const exactMatch = $derived(
-    customSearchResults.length > 0 &&
-      customSearchResults[0].name.toLowerCase() === searchQuery.trim().toLowerCase()
-  );
-
   const isSearching = $derived(searchQuery.trim().length > 0);
 
   // 表示する絵文字リスト (無限スクロール対応)
-  const displayedEmojis = $derived(accountEmojis.slice(0, displayCount));
-  const hasMore = $derived(displayCount < accountEmojis.length);
+  const candidates = $derived(isSearching ? customSearchResults : accountEmojis);
+  const displayedEmojis = $derived(candidates.slice(0, displayCount));
+  const hasMore = $derived(displayCount < candidates.length);
 
   // 現在のUnicodeカテゴリの絵文字 (無限スクロール対応)
   const currentGroup = $derived(unicodeEmojiGroups[activeGroupIndex]);
@@ -124,9 +116,9 @@
     if (!scrollEl) return;
     const { scrollTop, scrollHeight, clientHeight } = scrollEl;
     if (scrollHeight - scrollTop - clientHeight < 100) {
-      if (activeTab === 'custom' && hasMore) {
-        displayCount = Math.min(displayCount + PAGE_SIZE, accountEmojis.length);
-      } else if (activeTab === 'unicode' && hasMoreUnicode) {
+      if ((isSearching || activeTab === 'custom') && hasMore) {
+        displayCount = Math.min(displayCount + PAGE_SIZE, candidates.length);
+      } else if (!isSearching && activeTab === 'unicode' && hasMoreUnicode) {
         displayCount = Math.min(displayCount + PAGE_SIZE, currentGroup.emojis.length);
       }
     }
@@ -147,11 +139,15 @@
   });
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !e.isComposing) {
       onclose?.();
-    } else if (e.key === 'Enter' && exactMatch && activeTab === 'custom') {
-      e.preventDefault();
-      handleSelect(searchResults[0].name);
+    }
+  }
+
+  function handleSearchKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.stopPropagation();
+      if (!e.isComposing && e.keyCode !== 229) e.preventDefault();
     }
   }
 
@@ -172,6 +168,7 @@
     <input
       bind:this={searchInputEl}
       bind:value={searchQuery}
+      onkeydowncapture={handleSearchKeydown}
       type="text"
       placeholder="絵文字を検索..."
       class="input input-sm input-bordered w-full text-xs"
@@ -182,13 +179,13 @@
   <!-- タブ (検索中は非表示) -->
   {#if !isSearching}
     <div class="flex shrink-0 border-b border-base-300 px-2">
-      <button
+      <button type="button"
         class="px-3 py-1 text-xs font-medium border-b-2 transition-colors {activeTab === 'custom' ? 'border-primary text-primary' : 'border-transparent text-base-content/50 hover:text-base-content/80'}"
         onclick={() => { activeTab = 'custom'; }}
       >
         カスタム
       </button>
-      <button
+      <button type="button"
         class="px-3 py-1 text-xs font-medium border-b-2 transition-colors {activeTab === 'unicode' ? 'border-primary text-primary' : 'border-transparent text-base-content/50 hover:text-base-content/80'}"
         onclick={() => { activeTab = 'unicode'; }}
       >
@@ -213,15 +210,12 @@
         {#if customSearchResults.length > 0}
           <div class="text-[0.6rem] text-base-content/40 mb-1 px-0.5 pt-1 flex items-center gap-1">
             <span>カスタム絵文字 ({customSearchResults.length}件)</span>
-            {#if exactMatch}
-              <span class="text-primary/70">· Enterで送信</span>
-            {/if}
           </div>
           <div class="flex flex-wrap gap-0.5 mb-2">
-            {#each customSearchResults as emoji, i (emoji.name)}
-              <button
-                class="emoji-btn flex items-center justify-center w-8 h-8 rounded transition-colors duration-100 {i === 0 && exactMatch ? 'bg-primary/20 hover:bg-primary/30 ring-1 ring-primary/50' : 'hover:bg-base-200'}"
-                title="{i === 0 && exactMatch ? '↵ ' : ''}:{emoji.name}:"
+            {#each displayedEmojis as emoji (emoji.name)}
+              <button type="button"
+                class="emoji-btn flex items-center justify-center w-8 h-8 rounded transition-colors duration-100 hover:bg-base-200"
+                title=":{emoji.name}:"
                 aria-label=":{emoji.name}:"
                 onclick={() => handleSelect(emoji.name)}
               >
@@ -242,7 +236,7 @@
           </div>
           <div class="flex flex-wrap gap-0.5">
             {#each unicodeSearchResults as entry (entry.emoji)}
-              <button
+              <button type="button"
                 class="emoji-btn flex items-center justify-center w-8 h-8 rounded hover:bg-base-200 transition-colors duration-100"
                 title={entry.name}
                 aria-label={entry.name}
@@ -265,7 +259,7 @@
           {#each deck as reaction (reaction)}
             {@const url = getDeckEmojiUrl(reaction)}
             {@const name = isCustomEmoji(reaction) ? getCustomEmojiName(reaction) : null}
-            <button
+            <button type="button"
               class="emoji-btn flex items-center justify-center w-8 h-8 rounded hover:bg-base-200 transition-colors duration-100"
               title={reaction}
               aria-label={reaction}
@@ -290,7 +284,7 @@
           {#each reactionHistory as reaction (reaction)}
             {@const url = getDeckEmojiUrl(reaction)}
             {@const name = isCustomEmoji(reaction) ? getCustomEmojiName(reaction) : null}
-            <button
+            <button type="button"
               class="emoji-btn flex items-center justify-center w-8 h-8 rounded hover:bg-base-200 transition-colors duration-100"
               title={reaction}
               aria-label={reaction}
@@ -313,7 +307,7 @@
         <div class="text-[0.6rem] text-base-content/40 mb-1 px-0.5">ローカル絵文字</div>
         <div class="flex flex-wrap gap-0.5">
           {#each displayedEmojis as emoji (emoji.name)}
-            <button
+            <button type="button"
               class="emoji-btn flex items-center justify-center w-8 h-8 rounded hover:bg-base-200 transition-colors duration-100"
               title=":{emoji.name}:"
               aria-label=":{emoji.name}:"
@@ -344,7 +338,7 @@
       <!-- カテゴリ選択バー -->
       <div class="flex gap-0.5 py-1 shrink-0 overflow-x-auto scrollbar-none">
         {#each unicodeEmojiGroups as group, i (group.slug)}
-          <button
+          <button type="button"
             class="flex-none flex items-center justify-center w-7 h-7 rounded text-base transition-colors duration-100 {activeGroupIndex === i ? 'bg-primary/20 ring-1 ring-primary/40' : 'hover:bg-base-200'}"
             title={group.name}
             aria-label={group.name}
@@ -363,7 +357,7 @@
       <!-- Unicode絵文字グリッド (無限スクロール) -->
       <div class="flex flex-wrap gap-0.5">
         {#each displayedUnicodeEmojis as entry (entry.emoji)}
-          <button
+          <button type="button"
             class="emoji-btn flex items-center justify-center w-8 h-8 rounded hover:bg-base-200 transition-colors duration-100"
             title={entry.name}
             aria-label={entry.name}

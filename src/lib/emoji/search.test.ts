@@ -114,3 +114,22 @@ describe('searchUnicodeEmojis', () => {
     expect(searchUnicodeEmojis('zzz', emojis)).toEqual([]);
   });
 });
+
+it('ranks each custom emoji once, with category matches last', () => {
+  const entries = [
+    makeEmoji('category', [], 'ok'), makeEmoji('alias_sub', ['book']),
+    makeEmoji('book'), makeEmoji('alias_prefix', ['okay']), makeEmoji('okay'),
+    makeEmoji('alias_exact', ['ok', 'okay']), makeEmoji('ok'), makeEmoji('ok'),
+  ];
+  expect(searchCustomEmojis('  :OK:  ', entries).map(e => e.name)).toEqual([
+    'ok', 'alias_exact', 'okay', 'alias_prefix', 'book', 'alias_sub', 'category',
+  ]);
+  expect(searchCustomEmojis('::', entries)).toEqual([]);
+});
+
+it('matches every word across aliases and name, regardless of order', () => {
+  const entries = [makeEmoji('cat', [], 'happy blue'), makeEmoji('blue_cat', ['happy']), makeEmoji('blue')];
+  for (const query of ['BLUE  happy', 'happy　blue']) {
+    expect(searchCustomEmojis(query, entries).map(e => e.name)).toEqual(['blue_cat', 'cat']);
+  }
+});
